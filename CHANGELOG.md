@@ -7,6 +7,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-15
+
+See [`docs/release-notes-v2.0.0.md`](docs/release-notes-v2.0.0.md) for the full notes.
+
+### Added
+- Automatic renewal rollover: elapsed `nextRenewal` dates advance by billing
+  cadence, a `renewal` event is recorded for each charge, the reminder flag is
+  reset, and elapsed `canceled_pending` subscriptions move to a terminal
+  `canceled` state. Rollover and reminder dispatch also run at API startup.
+- `paused` and `canceled` subscription statuses, `weekly` and `custom`
+  (`customIntervalDays`) billing intervals, trial tracking (`trialEndsAt` and a
+  post-trial amount) with alerts before a trial converts, and a
+  per-subscription reminder lead-time override.
+- Custom services (`POST /api/services`, `PATCH /api/services/:id`), five new
+  categories (`saas`, `productivity`, `cloud`, `utilities`, `fitness`), and
+  user-defined subscription tags.
+- Nine more services in the built-in catalog: Paramount+, Amazon Prime,
+  Crunchyroll, HBO Max, Peacock, Xbox Game Pass, PlayStation Plus, Nintendo
+  Switch Online, and Audible, with logos and cancellation links.
+- Duplicate review on the dashboard: merge duplicates into one subscription
+  (`POST /api/subscriptions/duplicates/merge`, recorded as a `merged` event) or
+  dismiss the group (`POST /api/subscriptions/duplicates/:serviceId/dismiss`).
+- Desktop resident mode: system tray / menu bar icon with a status summary,
+  optional "keep running in tray on close", a launch-at-login toggle, and OS
+  notifications that open the related subscription.
+- Renewal calendar page (`/calendar`), dark mode, grid sorting and bulk actions
+  (`POST /api/subscriptions/bulk`), custom snooze durations, previous → new
+  amount badges on timelines and the activity feed, and a pending-review count
+  badge on Imports.
+- CSV / JSON subscription importer (`POST /api/data/import/subscriptions`) for
+  restoring exports or migrating from a spreadsheet.
+- Local bank / card statement scanner (`POST /api/ingest/bank-csv`) that
+  detects recurring charges and queues them in `/imports/review`.
+- Dedicated receipt parsers for Amazon Prime, Disney+ / Hulu, YouTube / Google
+  Play, Xbox / Microsoft, PlayStation, and Steam.
+- `.eml` receipt upload (`POST /api/ingest/eml`) and IMAP inbox sync
+  (`/api/imap/status`, `connect`, `sync`, `disconnect`) alongside Gmail.
+- Multi-currency normalization: cached exchange rates with manual overrides
+  (`GET /api/exchange-rates`, `PATCH /api/exchange-rates/:currency`,
+  `POST /api/exchange-rates/refresh`). The dashboard and Yearly Review convert
+  foreign-currency subscriptions into the budget currency.
+- Family plan and bundle modeling: `totalSeats`, `sharedSeats`, a personal
+  share amount, and `bundleParentId`, so the dashboard can report gross billed
+  spend separately from net personal spend.
+- Encrypted folder sync: passphrase-protected AES-256-GCM snapshots that can be
+  exported, imported, or pushed to and pulled from a sync folder
+  (`POST /api/data/sync/export`, `import`, `push`, `pull`).
+- Subscribable renewal calendar feed (`GET /api/calendar/renewals.ics`).
+- Outbound alerts: SMTP email and webhook delivery (Discord, Slack, and generic
+  JSON webhooks), configured in Settings, with `POST /api/settings/test-alert`.
+- `POST /api/notifications/claim` to claim pending notifications atomically.
+- Release workflow hooks for Windows and macOS code signing and notarization.
+  Builds stay unsigned until the signing secrets are configured.
+- API end-to-end tests in CI and before every release build, plus the first
+  automated web tests (`apps/web/src/lib/calendar.test.ts`).
+- Static showcase site under `site/` with a Cloudflare Workers deploy workflow.
+
+### Changed
+- Email-channel reminders are now delivered over SMTP when it is configured in
+  Settings, instead of only being logged.
+- Removed the unused `NotificationPreference` table; preferences live in
+  `UserSettings`.
+- Dependency upgrades: Next.js 16.4.5, Electron 42, `@sentry/nextjs` and
+  `@sentry/nestjs` 10.78, `@nestjs/platform-express` 11.2.8, and `multer` 2.5.0.
+
+### Fixed
+- The dashboard's recent activity feed refreshes after merge, snooze, and
+  delete actions instead of staying stale until a page reload.
+- Queued reminders honor a snooze set after they were queued, and pending
+  notifications can no longer be delivered twice by concurrent clients.
+- Subscription imports reject rows with a blank amount instead of importing a
+  zero-cost subscription, and repeated bank CSV scans no longer create
+  duplicate review items.
+
+### Security
+- Hardened the API, desktop shell, email ingest, and CI workflows.
+- OAuth tokens are no longer encrypted with a key derived from predictable
+  inputs. When `OAUTH_TOKEN_ENCRYPTION_KEY` is unset, a random key is generated
+  next to the database (`oauth-token-key.key`, or `OAUTH_TOKEN_KEY_FILE`).
+  Existing Gmail connections keep working.
+- Restoring a backup strips Gmail connection and OAuth state rows, so a
+  restored file cannot import someone else's refresh tokens.
+- Service cancellation links are validated before they are rendered.
+- IMAP and `.eml` imports only auto-approve a receipt when SPF or DKIM passes
+  for a domain aligned with the `From` header, read from the trusted
+  `Authentication-Results` header.
+- The sync folder is constrained to an allowed root directory.
 ## [1.2.1] - 2026-09-14
 
 ### Fixed

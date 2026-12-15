@@ -1,5 +1,6 @@
 import * as net from 'node:net';
 import * as tls from 'node:tls';
+import { mailTlsOptions } from '../common/mail-tls';
 
 export interface ImapConfig {
   host: string;
@@ -51,17 +52,10 @@ export async function fetchRecentImapMessages(
       15_000,
     );
     const conn = config.tls
-      ? tls.connect(
-          {
-            host: config.host,
-            port: config.port,
-            servername: config.host,
-          },
-          () => {
-            clearTimeout(timer);
-            resolve(conn);
-          },
-        )
+      ? tls.connect(mailTlsOptions(config.host, config.port), () => {
+          clearTimeout(timer);
+          resolve(conn);
+        })
       : net.createConnection({ host: config.host, port: config.port }, () => {
           clearTimeout(timer);
           resolve(conn);

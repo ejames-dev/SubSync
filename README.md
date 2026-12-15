@@ -6,7 +6,7 @@
 
 SubSync helps you track plans, billing cadence, renewal dates, and monthly spend in one place — without cloud accounts or third-party data hosting. Everything runs on your machine: a NestJS API, a Next.js dashboard, and a SQLite database bundled inside a desktop app.
 
-**Current version:** 1.2.1 · **Platforms:** Windows portable · macOS Apple Silicon · Linux AppImage
+**Current version:** 2.0.0 · **Platforms:** Windows portable · macOS Apple Silicon · Linux AppImage
 
 ---
 
@@ -29,27 +29,44 @@ Most subscription trackers assume a hosted backend. SubSync is built for people 
 - Active subscription count and duplicate-plan detection
 - Recent activity feed of subscription status changes
 - Inline add/delete and quick navigation to subscription details
+- Monthly renewal calendar (`/calendar`), duplicate review with merge and dismiss, and dark mode
+- Budget alerts, a three-month spend forecast, and an estimated Yearly Review
 
 ### Subscription management
 - Full CRUD for subscriptions (plan, amount, currency, interval, renewal date, payment method)
-- `SubscriptionEvent` audit log per subscription (created, status changed, renewal)
-- Pre-seeded catalog for Spotify, YouTube Premium, Netflix, Disney+, and Hulu
+- Statuses for active, trial, paused, flagged for cancellation, pending cancellation, and canceled
+- Weekly, monthly, quarterly, yearly, and custom-interval billing
+- Automatic renewal rollover: elapsed renewal dates advance on their own and each charge is recorded
+- Trial end dates with a post-trial price, tags, and a per-subscription reminder lead time
+- Family plans and bundles: seats, your personal share, and a parent bundle
+- `SubscriptionEvent` audit log per subscription (created, status changed, renewal, price changed, merged)
+- Built-in service catalog plus your own custom services
+- Grid sorting and bulk actions (pause, activate, flag for cancellation, archive, snooze, delete)
 
 ### Import & connections
 - **Gmail OAuth** — read-only access to scan billing and subscription emails automatically
-- **Manual email import** — paste billing email content to create or update subscriptions via heuristic parsing
+- **IMAP inbox sync** — pull billing emails from any IMAP mailbox
+- **Manual email import** — paste billing email content or upload an `.eml` receipt file
+- **CSV / JSON importer** — restore a SubSync export or migrate from a spreadsheet
+- **Bank statement scanner** — detect recurring charges in a bank or card CSV, entirely on your machine
+- **Review queue** — low-confidence imports wait in `/imports/review` for approval
 - **Provider connect** — persist connection state for OAuth-capable and email-based providers
+- Provider-specific receipt parsers for Apple, Netflix, Spotify, Amazon Prime, Disney+ / Hulu, YouTube / Google Play, Xbox / Microsoft, PlayStation, and Steam
 - Scheduled Gmail sync every 6 hours when connected
 
 ### Renewal reminders
-- Configurable lead time (days before renewal)
+- Configurable lead time (days before renewal), with per-subscription overrides
 - **Desktop / browser push notifications** delivered through the Electron shell or web client
+- **Email and webhook alerts** — optional SMTP delivery and Discord, Slack, or generic JSON webhooks
+- Subscribable calendar feed at `/api/calendar/renewals.ics`
 - Hourly background worker queues reminders for active and trial subscriptions
 - Unified notification preferences in Settings (shared by the UI and reminder worker)
 
 ### Data & backup
 - CSV / JSON export of subscriptions (`/api/data/export/subscriptions`)
 - One-click SQLite backup and restore from Settings
+- Encrypted folder sync: passphrase-protected AES-256-GCM snapshots for Syncthing, iCloud Drive, Dropbox, or any shared folder
+- Multi-currency normalization with cached exchange rates and manual offline overrides
 
 ### Desktop app
 - Windows portable `.exe`, macOS `.dmg` / `.zip` for Apple Silicon, and Linux AppImage
@@ -57,7 +74,8 @@ Most subscription trackers assume a hosted backend. SubSync is built for people 
 - In-app auto-update from GitHub Releases (`electron-updater`) on Windows and Linux; macOS updates are disabled until signing
 - Bundles API (`127.0.0.1:43100`) and packaged web UI (`127.0.0.1:43101`)
 - Applies SQLite migrations automatically on first launch (tracked in a `_migrations` ledger)
-- Native OS notification polling while the app is running
+- Native OS notification polling while the app is running; clicking a notification opens the subscription
+- System tray / menu bar icon, optional "keep running in tray on close", and launch at login
 
 ---
 
@@ -130,8 +148,8 @@ Authorized redirect URI in Google Console must match `GOOGLE_OAUTH_REDIRECT_URI`
 ```
 SubSync/
 ├── apps/
-│   ├── api/          # NestJS 10 REST API (Prisma + SQLite)
-│   └── web/          # Next.js 14 App Router UI
+│   ├── api/          # NestJS 11 REST API (Prisma + SQLite)
+│   └── web/          # Next.js 16 App Router UI
 ├── desktop/
 │   ├── main.cjs      # Electron entry — starts API, web, notifications
 │   └── prepare-dist.mjs
@@ -179,6 +197,31 @@ All routes are prefixed with `/api`.
 | `GET` | `/gmail/callback` | Gmail OAuth redirect handler *(v1.1)* |
 | `POST` | `/gmail/sync` | Sync billing emails from Gmail *(v1.1)* |
 | `POST` | `/gmail/disconnect` | Disconnect Gmail *(v1.1)* |
+| `POST` | `/services` | Create a custom service *(v2.0)* |
+| `PATCH` | `/services/:id` | Update a custom service *(v2.0)* |
+| `POST` | `/subscriptions/bulk` | Apply a bulk action to several subscriptions *(v2.0)* |
+| `POST` | `/subscriptions/duplicates/merge` | Merge duplicate subscriptions *(v2.0)* |
+| `POST` | `/subscriptions/duplicates/:serviceId/dismiss` | Dismiss a duplicate group *(v2.0)* |
+| `GET` | `/insights/yearly-review` | Estimated yearly spend review |
+| `GET` | `/email-receipts` | Imported receipts and the review queue |
+| `POST` | `/email-receipts/:receiptId/items/:itemId/approve` | Approve a reviewed import |
+| `POST` | `/email-receipts/:receiptId/items/:itemId/reject` | Reject a reviewed import |
+| `POST` | `/ingest/eml` | Import an uploaded `.eml` receipt *(v2.0)* |
+| `POST` | `/ingest/bank-csv` | Scan a bank or card CSV for recurring charges *(v2.0)* |
+| `POST` | `/data/import/subscriptions` | Import subscriptions from CSV or JSON *(v2.0)* |
+| `POST` | `/data/sync/export` | Download an encrypted sync snapshot *(v2.0)* |
+| `POST` | `/data/sync/import` | Import an encrypted sync snapshot *(v2.0)* |
+| `POST` | `/data/sync/push` | Write an encrypted snapshot to the sync folder *(v2.0)* |
+| `POST` | `/data/sync/pull` | Read an encrypted snapshot from the sync folder *(v2.0)* |
+| `GET` | `/imap/status` | IMAP connection status *(v2.0)* |
+| `POST` | `/imap/connect` | Connect an IMAP inbox *(v2.0)* |
+| `POST` | `/imap/sync` | Sync billing emails over IMAP *(v2.0)* |
+| `DELETE` | `/imap/disconnect` | Disconnect IMAP *(v2.0)* |
+| `GET` | `/exchange-rates` | Cached exchange rates *(v2.0)* |
+| `PATCH` | `/exchange-rates/:currency` | Set a manual exchange-rate override *(v2.0)* |
+| `POST` | `/exchange-rates/refresh` | Refresh exchange rates *(v2.0)* |
+| `GET` | `/calendar/renewals.ics` | Renewal calendar feed *(v2.0)* |
+| `POST` | `/settings/test-alert` | Send a test email / webhook alert *(v2.0)* |
 
 ---
 
@@ -226,9 +269,9 @@ npm run dist:desktop
 Local packaging produces the current platform's artifact:
 
 ```text
-release/SubSync-1.1.3.exe        # Windows portable
-release/SubSync 1.1.3-arm64.dmg  # macOS Apple Silicon
-release/SubSync-1.1.3.AppImage   # Linux
+release/SubSync-2.0.0.exe        # Windows portable
+release/SubSync 2.0.0-arm64.dmg  # macOS Apple Silicon
+release/SubSync-2.0.0.AppImage   # Linux
 ```
 
 The `Release` GitHub workflow builds Windows, macOS Apple Silicon, and Linux artifacts on matching hosted runners and uploads them to a draft GitHub Release when a `v*` tag is pushed or the workflow is dispatched manually.
@@ -241,7 +284,7 @@ Release checklist: [docs/release-checklist.md](docs/release-checklist.md)
 
 | Doc | Contents |
 | --- | --- |
-| [docs/release-roadmap.md](docs/release-roadmap.md) | v1.1+ feature plan |
+| [docs/release-roadmap.md](docs/release-roadmap.md) | Shipped state and remaining work |
 | [docs/architecture.md](docs/architecture.md) | System design and long-term vision |
 | [docs/data-model-and-integrations.md](docs/data-model-and-integrations.md) | Schema and provider integration notes |
 | [docs/wireframes.md](docs/wireframes.md) | UI wireframes |
@@ -256,8 +299,8 @@ Release checklist: [docs/release-checklist.md](docs/release-checklist.md)
 | Layer | Technology |
 | --- | --- |
 | Desktop | Electron 42, electron-builder |
-| API | NestJS 10, Prisma 5, SQLite |
-| Web | Next.js 14, React 18, Tailwind CSS |
+| API | NestJS 11, Prisma 5, SQLite |
+| Web | Next.js 16, React 18, Tailwind CSS |
 | Shared types | TypeScript monorepo package |
 | Scheduling | `@nestjs/schedule` (reminders, Gmail sync) |
 
@@ -265,13 +308,14 @@ Release checklist: [docs/release-checklist.md](docs/release-checklist.md)
 
 ---
 
-## Roadmap (v1.2+)
+## Roadmap
 
-- Code signing for Windows and macOS builds
+v2.0.0 shipped everything planned for v1.3 through v2.0. Still open:
+
+- Code signing for Windows and macOS builds (the release workflow is ready; certificates are not configured yet)
+- Broader automated test coverage for the web app
 - Intel or universal macOS builds
-- Spend-by-category chart on the dashboard
-- Expanded provider catalog and provider-specific email parsers
-- Budget alerts and spend forecasting
+- Real per-provider OAuth for Spotify and YouTube
 
 Full plan: [docs/release-roadmap.md](docs/release-roadmap.md)
 
@@ -281,9 +325,9 @@ Full plan: [docs/release-roadmap.md](docs/release-roadmap.md)
 
 - Builds are unsigned: Windows SmartScreen may warn, and macOS requires right-click Open on first launch
 - macOS builds are Apple Silicon only and do not auto-update until signing is configured
-- Per-provider Spotify/YouTube OAuth is simulated — Gmail is the first real OAuth integration
-- Email-channel reminders are logged but not sent (no SMTP); push/desktop notifications are the working path
-- No cloud sync or multi-user support
+- Per-provider Spotify/YouTube OAuth is simulated — Gmail and IMAP are the real email integrations
+- Email reminders are sent only when SMTP is configured in Settings; push/desktop notifications work out of the box
+- No hosted cloud sync or multi-user support; encrypted folder sync is a manual push and pull
 
 ---
 

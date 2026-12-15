@@ -1,6 +1,7 @@
 import * as net from 'node:net';
 import * as tls from 'node:tls';
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { mailTlsOptions } from '../common/mail-tls';
 import { TokenCryptoService } from '../gmail/token-crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -145,13 +146,10 @@ async function transmitSmtp(params: {
       10_000,
     );
     const conn = implicitTls
-      ? tls.connect(
-          { host: params.host, port: params.port, servername: params.host },
-          () => {
-            clearTimeout(timer);
-            resolve(conn);
-          },
-        )
+      ? tls.connect(mailTlsOptions(params.host, params.port), () => {
+          clearTimeout(timer);
+          resolve(conn);
+        })
       : net.createConnection({ host: params.host, port: params.port }, () => {
           clearTimeout(timer);
           resolve(conn);

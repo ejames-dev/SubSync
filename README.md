@@ -92,7 +92,7 @@ Most subscription trackers assume a hosted backend. SubSync is built for people 
 ## Developer setup
 
 ### Prerequisites
-- Node.js 22+ (the desktop migration tests use the built-in `node:sqlite` module)
+- Node.js 24.11+ with OpenSSL 3.5 or newer (Node 24 LTS is used in CI)
 - npm 10+
 
 ### Install and run
